@@ -88,49 +88,59 @@ def train_dataset(batch_size: int = 64) -> Tuple[DirectoryIterator, DirectoryIte
     return train, val, test
 
 
+# With ~36 batches per epoch and 10 epochs the default momentum (0.99) is too
+# slow: the moving statistics used for validation and test do not converge and
+# the accuracy stays near 50% although the training accuracy grows.
+BN_MOMENTUM = 0.9
+
+
 def CNN() -> Sequential:
     """
     Create and return a CNN model for pet image classification.
-    
+
+    The model is returned uncompiled, it is compiled in train().
+
     Returns:
-        Sequential: A compiled CNN model with the following architecture:
-        - Three convolutional blocks with increasing filters
-        - Batch normalization and max pooling after each block
+        Sequential: A CNN model with the following architecture:
+        - Three convolutional blocks with increasing filters (128, 256, 512)
+        - Batch normalization and max pooling after each convolution
         - Dense layers with dropout for classification
     """
     model = Sequential()
 
     # Input Layer
-    
+    model.add(Input(shape=(180, 180, 3)))
+
     # First Convolutional Block with 128 filters
-
+    model.add(Conv2D(128, (3, 3), strides=(2, 2), padding='same', activation='relu'))
     # Batch normalization
-
+    model.add(BatchNormalization(momentum=BN_MOMENTUM))
     # Max pooling
+    model.add(MaxPooling2D(pool_size=(3, 3), strides=(2, 2)))
 
-    
     # Second Convolutional Block with 256 filters
-
+    model.add(Conv2D(256, (3, 3), strides=(2, 2), padding='same', activation='relu'))
     # Batch normalization
-
+    model.add(BatchNormalization(momentum=BN_MOMENTUM))
     # Max pooling
+    model.add(MaxPooling2D(pool_size=(3, 3), strides=(2, 2)))
 
-    
     # Third Convolutional Block with 512 filters
-
+    model.add(Conv2D(512, (3, 3), strides=(2, 2), padding='same', activation='relu'))
     # Batch normalization
-
+    model.add(BatchNormalization(momentum=BN_MOMENTUM))
     # Max pooling
+    model.add(MaxPooling2D(pool_size=(3, 3), strides=(2, 2)))
 
-    
     # Flatten and Dense Layers
-
+    model.add(Flatten())
     # Dense layer with 1024 units and ReLU activation
-
+    model.add(Dense(1024, activation='relu'))
     # Dropout layer with rate 0.3
-
+    model.add(Dropout(0.3))
     # Output Dense layer with 2 units and softmax activation. 2 classes: Cat and Dog
-    
+    model.add(Dense(2, activation='softmax'))
+
     return model
 
 
@@ -146,21 +156,32 @@ def train(batch_size: int = 32, epochs: int = 10) -> Tuple[Sequential, Directory
         tuple: (trained_model, test_data)
     """
     # Load the data
-    train_data, val_data, test_data = ...
-    
-    # Create and compile the model
-    model = ...
+    train_data, val_data, test_data = train_dataset(batch_size=batch_size)
 
-    # Print model summary
-    print(...)
-    
+    # Create and compile the model
+    model = CNN()
+    model.compile(
+        optimizer='adam',
+        loss='categorical_crossentropy',
+        metrics=['accuracy'],
+    )
+
+    # Print model summary (summary() prints by itself and returns None)
+    model.summary()
+
     # Train the model
-    history = model.fit(...)
-    
+    model.fit(
+        train_data,
+        validation_data=val_data,
+        epochs=epochs,
+        callbacks=[IntervalLogger()],
+        verbose=0,  # progress is printed by IntervalLogger
+    )
+
     # Evaluate on test set
-    test_loss, test_acc = model.evaluate(...)
+    test_loss, test_acc = model.evaluate(test_data, verbose=0)
     print(f"Test accuracy: {test_acc:.4f}")
-    
+
     # Return the model and test data
     return model, test_data
 
@@ -178,7 +199,7 @@ def visualize_augmented_images(train_data: DirectoryIterator) -> None:
     
     # Plot the images
     plt.figure(figsize=(10, 10))
-    for i in range(16):
+    for i in range(min(16, len(images))):  # a batch may be smaller than 16
         plt.subplot(4, 4, i + 1)
         plt.xticks([])
         plt.yticks([])
@@ -203,7 +224,7 @@ def visualize_predictions(model: Sequential, test_data: DirectoryIterator) -> No
     
     # Plot the predictions
     plt.figure(figsize=(15, 15))
-    for i in range(16):
+    for i in range(min(16, len(images))):  # a batch may be smaller than 16
         plt.subplot(4, 4, i + 1)
         plt.xticks([])
         plt.yticks([])
@@ -217,6 +238,9 @@ def visualize_predictions(model: Sequential, test_data: DirectoryIterator) -> No
 
 
 if __name__ == '__main__':
+    # Fixed seed to make the runs comparable
+    keras.utils.set_random_seed(42)
+
     # Load data with augmentation
     train_data, val_data, test_data = train_dataset()
     
