@@ -248,7 +248,7 @@ if __name__ == '__main__':
     visualize_augmented_images(train_data)
     
     # Train the model
-    model, test_data = train()
+    model, test_data = train(epochs=30)
     
     # Visualize predictions
     visualize_predictions(model, test_data)
