@@ -20,7 +20,10 @@ class IntervalLogger(tf.keras.callbacks.ProgbarLogger):
 
     def on_train_begin(self, logs: Optional[Dict[str, float]] = None) -> None:
         super().on_train_begin(logs)
-        total_epochs = self.epochs
+        # Depending on the Keras version, the number of epochs is stored in
+        # self.params or in self.epochs, and self.params may be None
+        params = self.params or {}
+        total_epochs = params.get("epochs") or getattr(self, "epochs", None)
         if total_epochs is None:
             self.epoch_interval = 10
         else:
@@ -58,6 +61,9 @@ def train_dataset(batch_size: int = 64) -> Tuple[DirectoryIterator, DirectoryIte
         vertical_flip=True,
         validation_split=0.1,
     )
+    # Only rescale validation data, no augmentation. The same validation_split
+    # keeps the training and validation images separate
+    val_datagen = ImageDataGenerator(rescale=1./255, validation_split=0.1)
     # Only rescale test data, no augmentation
     test_datagen = ImageDataGenerator(rescale=1./255)
 
@@ -69,8 +75,8 @@ def train_dataset(batch_size: int = 64) -> Tuple[DirectoryIterator, DirectoryIte
         subset="training",
         class_mode='categorical'
     )
-    # Load validation data
-    val = train_datagen.flow_from_directory(
+    # Load validation data without augmentation
+    val = val_datagen.flow_from_directory(
         dir_train,
         target_size=(180, 180),
         batch_size=batch_size,
